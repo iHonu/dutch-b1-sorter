@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Разбор слов B1</title>
+<meta name="description" content="Быстрая сортировка нидерландских слов B1: не знаю, путаю, знаю.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700&family=Golos+Text:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="./style.css">
+</head><body><main>
+<h1>Разбор слов B1</h1>
+<div id="bar"></div><div id="cnt">Загружаю слова…</div>
+<nav><button data-v="sort">Разбор</button><button data-v="res">Мои слова</button></nav>
+<div class="f"><select id="list" aria-label="Список"><option value="">Все списки</option><option value="core">Core (основа)</option><option value="general">General (сложнее)</option><option value="extra">Дополнительный</option></select>
+<select id="pos" aria-label="Часть речи"><option value="">Все части речи</option><option value="verb">Глаголы</option><option value="irr">Неправильные глаголы</option><option value="noun">Существительные</option><option value="adjective">Прилагательные</option><option value="adverb">Наречия</option><option value="other">Остальные</option></select></div>
+<section id="view"></section></main>
+<script type="module" src="./app.js"></script></body></html>
