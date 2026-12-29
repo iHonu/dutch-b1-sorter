@@ -1,14 +1,14 @@
 const $=i=>document.getElementById(i),view=$('view'),N=20,KEY='b1-sort';
 const LAB={n:'не знаю',m:'путаю',e:'знаю'};
 const el=(t,p={},...c)=>{const e=Object.assign(document.createElement(t),p);e.append(...c);return e};
-let W,cur,ts=0,S={v:'sort',list:'',pos:''},page=[],pick={},undo=[],open=new Set(),tr=false,limit=100;
+let W,cur,ts=0,S={v:'sort',list:'',pos:''},page=[],pick={},draft={},undo=[],open=new Set(),tr=false,limit=100;
 try{W=await (await fetch('./words.json')).json()}catch(e){$('cnt').textContent='Слова не загрузились. Обновите страницу.';throw e}
 // Код отметки: n = new (не знаю), m = mix (путаю), e = easy (знаю), '.' = не разобрано
 const CODE={new:'n',mix:'m',easy:'e'};
 const fromStatus=w=>CODE[w.status]||'.';
 cur=W.map(fromStatus);
-try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');if(d.s?.length===W.length){cur=[...d.s];ts=d.t||0}Object.assign(S,d.S||{})}catch(e){}
-const local=()=>{try{localStorage.setItem(KEY,JSON.stringify({s:cur.join(''),t:ts,S}))}catch(e){}};
+try{const d=JSON.parse(localStorage.getItem(KEY)||'{}');if(d.s?.length===W.length){cur=[...d.s];ts=d.t||0;draft=d.p||{}}Object.assign(S,d.S||{})}catch(e){}
+const local=()=>{try{localStorage.setItem(KEY,JSON.stringify({s:cur.join(''),t:ts,S,p:draft}))}catch(e){}};
 const note=t=>{const m=$('msg');if(m)m.textContent=t};
 const name=w=>(w.article?w.article+' ':'')+w.word;
 const POS={noun:'существительное',verb:'глагол',adjective:'прилагательное',adverb:'наречие',pronoun:'местоимение',preposition:'предлог',conjunction:'союз',numeral:'числительное',interjection:'междометие',article:'артикль'};
@@ -24,7 +24,8 @@ function head(){
   $('cnt').textContent=`Разобрано ${W.length-c['.']} из ${W.length}: знаю ${c.e}, путаю ${c.m}, не знаю ${c.n}`;
   document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.v));$('list').value=S.list;$('pos').value=S.pos;
 }
-function next(){page=idx(x=>x==='.').slice(0,N);pick={};open=new Set()}
+// draft: отметки, для которых ещё не нажали «Дальше». Переживают обновление страницы и смену вкладки
+function next(){page=idx(x=>x==='.').slice(0,N);pick={};page.forEach(i=>{if(draft[i])pick[i]=draft[i]});open=new Set(Object.keys(pick).map(Number))}
 function sort(){
   if(!page.length){view.replaceChildren(el('p',{className:'how',textContent:'Здесь всё разобрано. Выберите другой список вверху или откройте «Мои слова».'}));
     if(undo.length)view.append(el('div',{className:'act'},back()));return}
@@ -32,14 +33,14 @@ function sort(){
   page.forEach(i=>{const w=W[i],tw=twins(w),full=ru(w)+(tw.length?` (${POS[w.pos]}). Ещё бывает: `+tw.map(x=>`${ru(x)} (${POS[x.pos]})`).join(', '):'');
     const txt=el('span',{lang:'ru'}),word=el('button',{className:'w',onclick(){open.has(i)?open.delete(i):open.add(i);paint()}},el('b',{textContent:name(w)}),txt);
     const k={},c=el('div',{className:'c'},word,el('div',{className:'pk',lang:'ru'},...['n','m'].map(x=>k[x]=el('button',{className:'k'+x,textContent:LAB[x],onclick(){choose(x)}}))));
-    const choose=x=>{pick[i]=pick[i]===x?undefined:x;if(pick[i])open.add(i);paint()};
+    const choose=x=>{pick[i]=draft[i]=pick[i]===x?undefined:x;if(pick[i])open.add(i);local();paint()};
     const paint=()=>{const o=tr||open.has(i);c.className='c '+(pick[i]||'');word.setAttribute('aria-expanded',o);txt.textContent=o?full:tw.length?POS[w.pos]:'перевод';txt.className='t'+(o?full.length>44?' long':'':' hid');for(const x in k)k[x].setAttribute('aria-pressed',pick[i]===x)};
     c.onkeydown=e=>{if(e.key==='1')choose('n');if(e.key==='2')choose('m')};
     paint();cards.push(paint);g.append(c)});
   const all=el('button',{textContent:tr?'Скрыть':'Все переводы',onclick(){tr=!tr;all.textContent=tr?'Скрыть':'Все переводы';cards.forEach(f=>f())}});
-  view.replaceChildren(g,el('div',{className:'foot'},...(undo.length?[back()]:[]),all,el('button',{className:'go',textContent:'Дальше',onclick(){page.forEach(i=>set(i,pick[i]||'e'));undo.push({page,pick});next();save();scrollTo(0,0)}})));
+  view.replaceChildren(g,el('div',{className:'foot'},...(undo.length?[back()]:[]),all,el('button',{className:'go',textContent:'Дальше',onclick(){page.forEach(i=>{set(i,pick[i]||'e');delete draft[i]});undo.push({page,pick});next();save();scrollTo(0,0)}})));
 }
-const back=()=>el('button',{textContent:'Назад',onclick(){const u=undo.pop();u.page.forEach(i=>set(i,'.'));page=u.page;pick=u.pick;open=new Set(page.filter(i=>pick[i]));save()}});
+const back=()=>el('button',{textContent:'Назад',onclick(){const u=undo.pop();u.page.forEach(i=>{set(i,'.');draft[i]=u.pick[i]});page=u.page;pick=u.pick;open=new Set(page.filter(i=>pick[i]));save()}});
 const save=()=>{local();head();draw()};
 const chosen=()=>idx(x=>x==='n'||x==='m').sort((a,b)=>(cur[a]==='m')-(cur[b]==='m')||a-b);
 const out=(ids)=>'[\n'+ids.map(i=>JSON.stringify({...W[i],status:{n:'new',m:'mix',e:'easy','.':''}[cur[i]]})).join(',\n')+'\n]\n';
@@ -52,7 +53,7 @@ async function load(f){
   try{
     const by=new Map(JSON.parse(await f.text()).map(w=>[w.id,w]));let n=0;
     W.forEach((w,i)=>{const x=by.get(w.id);if(x&&CODE[x.status]){set(i,CODE[x.status]);n++}});
-    undo=[];next();save();note('Загружено отметок: '+n);
+    undo=[];draft={};next();save();note('Загружено отметок: '+n);
   }catch(e){note('Не удалось прочитать файл. Нужен JSON, скачанный из этого приложения.')}
 }
 function show(data){let t=$('ta');if(!t){t=el('textarea',{id:'ta',readOnly:true});$('msg').after(t)}t.value=data;t.select();note('Скопируйте текст ниже.')}
